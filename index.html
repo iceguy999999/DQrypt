@@ -123,7 +123,7 @@
       generateString();
     }
 
-    // Generate random code based on selected location
+    // Generate code based on location, local time formula, and divisibility rules
     function generateString() {
       const selectedKey = locationSelect.value;
       const config = LOCATIONS[selectedKey];
@@ -131,10 +131,43 @@
       if (!config) return;
 
       const digitCount = config.digits || 5;
-      let middle = "";
-      for (let i = 0; i < digitCount; i++) {
-        middle += Math.floor(Math.random() * 10);
+
+      // 1. Get local 24-hour time h, truncated/mapped to the range 1-24
+      let now = new Date();
+      let h = now.getHours();
+      h = h === 0 ? 24 : h; // Map midnight (0) to 24
+
+      // 2. Calculate first 2 digits using formula: 2h + 35
+      let firstTwo = String(2 * h + 35);
+
+      // 3. Generate intermediate random digits
+      let middleRandoms = "";
+      for (let i = 0; i < digitCount - 3; i++) {
+        middleRandoms += Math.floor(Math.random() * 10);
       }
+
+      // 4. Calculate last digit to ensure the entire string is divisible by 3
+      let baseString = config.prefix + firstTwo + middleRandoms + config.suffix;
+      let sum = 0;
+      for (let char of baseString) {
+        if (!isNaN(char) && char !== ' ') {
+          sum += parseInt(char, 10);
+        }
+      }
+
+      // Find valid options for the last digit (0-9) that satisfy (sum + lastDigit) % 3 === 0
+      let validLastDigits = [];
+      for (let d = 0; d <= 9; d++) {
+        if ((sum + d) % 3 === 0) {
+          validLastDigits.push(d);
+        }
+      }
+
+      // Pick one valid digit randomly
+      let lastDigit = validLastDigits[Math.floor(Math.random() * validLastDigits.length)];
+
+      // Combine parts into the final middle block
+      let middle = firstTwo + middleRandoms + lastDigit;
 
       resultDisplay.innerText = config.prefix + middle + config.suffix;
     }
