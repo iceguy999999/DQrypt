@@ -99,7 +99,7 @@
 
     <div class="form-group" id="codeGroup" style="display: none;">
       <label for="codeInput">Enter Code</label>
-      <input type="text" id="codeInput" placeholder="Enter code..." oninput="generateString()">
+      <input type="text" id="codeInput" placeholder="Enter 10-digit code..." oninput="generateString()">
     </div>
 
     <div class="display" id="result">--------</div>
@@ -169,20 +169,44 @@
       // 3. Handle Alternate Location prefix/suffix determination via code entry
       if (config.isAlternate) {
         let code = codeInput.value.trim();
-        if (code.length < 3) {
-          resultDisplay.innerText = "Enter Code";
+        
+        // Ensure the code is 10 digits
+        if (code.length < 10) {
+          resultDisplay.innerText = "Need 10 Digits";
           return;
         }
 
         let thirdDigit = parseInt(code.charAt(2), 10);
+        let fourthDigit = parseInt(code.charAt(3), 10);
 
-        // Compare 3rd digit to the tens place of the macro timer within +-1
-        if (Math.abs(thirdDigit - tensPlace) <= 1) {
-          prefix = code.slice(0, 2);
-          suffix = code.slice(-3);
+        if (thirdDigit === tensPlace) {
+          // 3rd spot matches: check 4th spot
+          if (fourthDigit === tensPlace) {
+            prefix = code.slice(0, 3);
+            suffix = code.slice(-2);
+          } else {
+            // Fallback if 3rd matches but 4th does not
+            prefix = code.slice(0, 2);
+            suffix = code.slice(-3);
+          }
         } else {
-          prefix = code.slice(0, 3);
-          suffix = code.slice(-2);
+          // 3rd spot doesn't match: check 4th spot
+          if (fourthDigit !== tensPlace) {
+            // Neither matches: Keep first 4 static, generate 3 random middle digits, keep last 3 static
+            let staticFirst4 = code.slice(0, 4);
+            let staticLast3 = code.slice(-3);
+            
+            let newSpot5 = Math.floor(Math.random() * 10);
+            let newSpot6 = Math.floor(Math.random() * 10);
+            let newSpot7 = Math.floor(Math.random() * 10);
+            
+            resultDisplay.innerText = staticFirst4 + newSpot5 + newSpot6 + newSpot7 + staticLast3;
+            return; // Exit early to bypass the standard baseString/modulo 3 generation
+          } else {
+            // 3rd spot doesn't match, but 4th spot DOES match
+            prefix = code.slice(0, 3);
+            suffix = code.slice(-2);
+          }
         }
       } else {
         prefix = config.prefix;
