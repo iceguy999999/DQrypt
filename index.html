@@ -43,7 +43,7 @@
       margin-bottom: 0.4rem;
       color: #4b5563;
     }
-    select {
+    select, input[type="text"] {
       width: 100%;
       padding: 0.65rem;
       font-size: 1rem;
@@ -51,9 +51,11 @@
       border: 1px solid #d1d5db;
       background-color: #f9fafb;
       color: #1a1a1a;
+    }
+    select {
       cursor: pointer;
     }
-    select:focus {
+    select:focus, input[type="text"]:focus {
       outline: 2px solid #2563eb;
     }
     .display {
@@ -92,7 +94,12 @@
     
     <div class="form-group">
       <label for="locationSelect">Select Location</label>
-      <select id="locationSelect" onchange="generateString()"></select>
+      <select id="locationSelect" onchange="handleLocationChange()"></select>
+    </div>
+
+    <div class="form-group" id="codeGroup" style="display: none;">
+      <label for="codeInput">Enter Code</label>
+      <input type="text" id="codeInput" placeholder="Enter code..." oninput="generateString()">
     </div>
 
     <div class="display" id="result">--------</div>
@@ -105,10 +112,13 @@
     // Format: "Location Name": { prefix: "...", suffix: "...", digits: 5 }
     // ============================================================
     const LOCATIONS = {
-      "210 - 202 Primrose Drive":  { prefix: "27", suffix: "138", digits: 5 },
+      "210 - 202 Primrose Drive": { prefix: "27", suffix: "138", digits: 5 },
+      "use alternate location":   { isAlternate: true, digits: 5 }
     };
 
     const locationSelect = document.getElementById("locationSelect");
+    const codeGroup = document.getElementById("codeGroup");
+    const codeInput = document.getElementById("codeInput");
     const resultDisplay = document.getElementById("result");
 
     // Populate dropdown dynamically from LOCATIONS object
@@ -119,6 +129,17 @@
         option.value = locationName;
         option.textContent = locationName;
         locationSelect.appendChild(option);
+      }
+      handleLocationChange();
+    }
+
+    // Toggle code entry box visibility when dropdown changes
+    function handleLocationChange() {
+      const selectedKey = locationSelect.value;
+      if (selectedKey === "use alternate location") {
+        codeGroup.style.display = "block";
+      } else {
+        codeGroup.style.display = "none";
       }
       generateString();
     }
@@ -137,17 +158,45 @@
       let h = now.getHours();
       h = h === 0 ? 24 : h; // Map midnight (0) to 24
 
-      // 2. Calculate first 2 digits using formula: 2h + 35
-      let firstTwo = String(2 * h + 35);
+      // 2. Calculate macro timer value and its tens place
+      let macroTimerVal = 2 * h + 35;
+      let firstTwo = String(macroTimerVal);
+      let tensPlace = Math.floor(macroTimerVal / 10);
 
-      // 3. Generate intermediate random digits
+      let prefix = "";
+      let suffix = "";
+
+      // 3. Handle Alternate Location prefix/suffix determination via code entry
+      if (config.isAlternate) {
+        let code = codeInput.value.trim();
+        if (code.length < 3) {
+          resultDisplay.innerText = "Enter Code";
+          return;
+        }
+
+        let thirdDigit = parseInt(code.charAt(2), 10);
+
+        // Compare 3rd digit to the tens place of the macro timer within +-1
+        if (Math.abs(thirdDigit - tensPlace) <= 1) {
+          prefix = code.slice(0, 2);
+          suffix = code.slice(-3);
+        } else {
+          prefix = code.slice(0, 3);
+          suffix = code.slice(-2);
+        }
+      } else {
+        prefix = config.prefix;
+        suffix = config.suffix;
+      }
+
+      // 4. Generate intermediate random digits
       let middleRandoms = "";
       for (let i = 0; i < digitCount - 3; i++) {
         middleRandoms += Math.floor(Math.random() * 10);
       }
 
-      // 4. Calculate last digit to ensure the entire string is divisible by 3
-      let baseString = config.prefix + firstTwo + middleRandoms + config.suffix;
+      // 5. Calculate last digit to ensure the entire string is divisible by 3
+      let baseString = prefix + firstTwo + middleRandoms + suffix;
       let sum = 0;
       for (let char of baseString) {
         if (!isNaN(char) && char !== ' ') {
@@ -169,7 +218,7 @@
       // Combine parts into the final middle block
       let middle = firstTwo + middleRandoms + lastDigit;
 
-      resultDisplay.innerText = config.prefix + middle + config.suffix;
+      resultDisplay.innerText = prefix + middle + suffix;
     }
 
     // Initialize UI on page load
